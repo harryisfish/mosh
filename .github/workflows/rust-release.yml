@@ -11,25 +11,23 @@ on:
       - 'scripts/package-*-release.sh'
       - 'scripts/verify-linux-packages.sh'
       - 'scripts/verify-rust-cli.py'
-      - 'scripts/update-homebrew-formula.py'
       - 'packaging/**'
-      - 'Formula/**'
-      - 'README*.md'
+      - 'README.md'
+      - 'README.zh-CN.md'
       - 'COPYING'
       - 'AUTHORS'
       - 'THANKS'
       - 'docs/rust-usage.md'
       - 'docs/rust-protocol.md'
       - 'docs/rust-macmini-verification.md'
-      - 'docs/rust-release.md'
       - 'docs/releases/**'
   push:
     tags: ['rust-v*']
   workflow_dispatch:
 
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+  group: release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
