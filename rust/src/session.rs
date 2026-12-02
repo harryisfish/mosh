@@ -725,6 +725,18 @@ impl RunningSession {
                     self.resize = Some((epoch, generation, after, size));
                 }
             }
+            ClientMessage::DefaultColors {
+                epoch: message_epoch,
+                foreground,
+                background,
+            } => {
+                ensure!(message_epoch == epoch, "default colors epoch mismatch");
+                ensure!(
+                    foreground.is_some() || background.is_some(),
+                    "empty default colors"
+                );
+                self.terminal.set_default_colors(foreground, background);
+            }
             ClientMessage::Detach {
                 epoch: message_epoch,
             } => {

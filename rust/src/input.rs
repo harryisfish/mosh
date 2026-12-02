@@ -152,6 +152,10 @@ pub enum LocalEvent {
         selection: String,
         data: Option<String>,
     },
+    DefaultColor {
+        foreground: bool,
+        rgb: [u8; 3],
+    },
     Rejected(InputRejection),
 }
 
@@ -1047,6 +1051,13 @@ fn parse_char(value: &str) -> Result<char> {
 }
 
 fn decode_osc(bytes: &[u8]) -> Result<Option<LocalEvent>> {
+    for (prefix, foreground) in [(b"10;", true), (b"11;", false)] {
+        if let Some(body) = bytes.strip_prefix(prefix) {
+            return Ok(
+                decode_osc_color(body).map(|rgb| LocalEvent::DefaultColor { foreground, rgb })
+            );
+        }
+    }
     let body = std::str::from_utf8(bytes).context("invalid terminal OSC reply")?;
     let Some(body) = body.strip_prefix("52;") else {
         return Ok(None);
@@ -1072,6 +1083,34 @@ fn decode_osc(bytes: &[u8]) -> Result<Option<LocalEvent>> {
         selection: selection.into(),
         data: String::from_utf8(decoded).ok(),
     }))
+}
+
+fn decode_osc_color(bytes: &[u8]) -> Option<[u8; 3]> {
+    fn component(hex: &str) -> Option<u8> {
+        if !(1..=4).contains(&hex.len()) || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        let max = (1 << (4 * hex.len())) - 1;
+        let value = u32::from_str_radix(hex, 16).ok()?;
+        Some(((value * 255 + max / 2) / max) as u8)
+    }
+
+    let body = std::str::from_utf8(bytes).ok()?;
+    let (format, values) = body.split_once(':')?;
+    let mut values = values.split('/');
+    let rgb = [
+        component(values.next()?)?,
+        component(values.next()?)?,
+        component(values.next()?)?,
+    ];
+    match format {
+        "rgb" => (),
+        "rgba" => {
+            component(values.next()?)?;
+        }
+        _ => return None,
+    }
+    values.next().is_none().then_some(rgb)
 }
 
 fn find(bytes: &[u8], needle: &[u8]) -> Option<usize> {
@@ -1143,7 +1182,7 @@ impl LocalTerminal {
             tty,
             saved: Some(saved),
         };
-        if let Err(error) = guard.tty.write_all(b"\x1b[22;0t\x1b[?1049h\x1b[?6l\x1b[?69l\x1b[r\x1b[?7l\x1b[?2004h\x1b[?1004h\x1b[?1003h\x1b[?1006h\x1b[>31u\x1b[?25l").and_then(|_| guard.tty.flush()) {
+        if let Err(error) = guard.tty.write_all(b"\x1b[22;0t\x1b[?1049h\x1b[?6l\x1b[?69l\x1b[r\x1b[?7l\x1b[?2004h\x1b[?1004h\x1b[?1003h\x1b[?1006h\x1b[>31u\x1b[?25l\x1b]10;?\x1b\\\x1b]11;?\x1b\\").and_then(|_| guard.tty.flush()) {
             drop(guard);
             return Err(error).context("enable terminal input modes");
         }

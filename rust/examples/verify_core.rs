@@ -462,6 +462,14 @@ fn verify_default_colors() -> Result<()> {
     assert_eq!(screen.rows[0].cells[0].style.fg, Color::Rgb([178; 3]));
     assert_eq!(screen.rows[0].cells[3].style.fg, Color::Rgb([0, 0, 0]));
 
+    let foreground_query = b"\x1b]10;?\x1b\\";
+    let original = term.advance(foreground_query)?.replies;
+    term.set_default_colors(Some([32; 3]), None);
+    assert_eq!(term.advance(foreground_query)?.replies, original);
+    term.advance(b"\x1b]110\x1b\\")?;
+    assert_ne!(term.advance(foreground_query)?.replies, original);
+    assert_eq!(term.snapshot()?.rows[0].cells[0].style.fg, Color::Default);
+
     term.advance(b"\x1b]10;#123456;#654321\x07\x1b]11;?\x07")?;
     let screen = term.snapshot()?;
     assert_eq!(screen.rows[0].cells[0].style.fg, Color::Rgb([18, 52, 86]));

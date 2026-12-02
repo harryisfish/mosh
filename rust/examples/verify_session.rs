@@ -8,6 +8,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result, bail, ensure};
 use mosh_rs::display::{Display, Graphics, PredictionPolicy};
 use mosh_rs::image_paste::{self, ImageBlob, UploadReply};
+use mosh_rs::input::{InputDecoder, LocalEvent, PasteAdmission};
 use mosh_rs::model::*;
 use mosh_rs::session::SessionActor;
 use mosh_rs::transport::{self, ClientEndpoints, ClientIdentity, Incoming, ServerListeners};
@@ -18,6 +19,7 @@ use tokio::task::JoinHandle;
 const BULK_BYTES: usize = 120_000;
 const WAIT: Duration = Duration::from_secs(12);
 const CLIPBOARD_REPLY: &[u8] = b"\x1b]52;c;bG9jYWwtY2xpcGJvYXJk\x1b\\";
+const DEFAULT_BACKGROUND: [u8; 3] = [238, 221, 204];
 
 enum Wire {
     Control(ServerMessage),
@@ -566,6 +568,12 @@ async fn verify() -> Result<()> {
         "verified modern text, hyperlink parameters, directory, and shell markers through real PTY frames"
     );
 
+    peer.send(ClientMessage::DefaultColors {
+        epoch: peer.epoch,
+        foreground: None,
+        background: Some(DEFAULT_BACKGROUND),
+    })
+    .await?;
     view.input(&mut peer, key(KeyCode::Named("Up".into())))
         .await?;
     view.input(&mut peer, InputEvent::Paste("paste\n✓".into()))
@@ -597,6 +605,7 @@ async fn verify() -> Result<()> {
     view.input(&mut peer, InputEvent::Focus(false)).await?;
     view.input(&mut peer, InputEvent::Focus(true)).await?;
     view.wait_text(&mut peer, "KITTY_KEYS_READY").await?;
+    println!("verified OSC 11 replies for the client background, application override, and reset");
     for phase in [KeyPhase::Press, KeyPhase::Repeat, KeyPhase::Release] {
         view.input(
             &mut peer,
@@ -1857,6 +1866,25 @@ fn fixture() -> Result<()> {
         &mut input,
         "\x1bOA\x1b[200~paste\n✓\x1b[201~\x1b[<0;3;2M\x1b[<0;3;2m\x1b[O\x1b[I".as_bytes(),
     )?;
+    emit(b"\x1b]11;?\x1b\\\x1b]11;#123456\x1b\\\x1b]11;?\x1b\\\x1b]111\x1b\\\x1b]11;?\x1b\\")?;
+    let mut decoder = InputDecoder::new();
+    for rgb in [DEFAULT_BACKGROUND, [18, 52, 86], DEFAULT_BACKGROUND] {
+        let mut reply = Vec::new();
+        while !(reply.ends_with(b"\x07") || reply.ends_with(b"\x1b\\")) {
+            ensure!(reply.len() < 64, "oversized OSC 11 reply: {reply:?}");
+            let mut byte = [0];
+            input.read_exact(&mut byte)?;
+            reply.push(byte[0]);
+        }
+        ensure!(
+            decoder.feed(&reply, PasteAdmission::Capture, Instant::now())?
+                == [LocalEvent::DefaultColor {
+                    foreground: false,
+                    rgb
+                }],
+            "unexpected OSC 11 reply for {rgb:?}: {reply:?}"
+        );
+    }
     emit(b"\x1b[>31u\r\nKITTY_KEYS_READY\r\n")?;
     expect(
         &mut input,
