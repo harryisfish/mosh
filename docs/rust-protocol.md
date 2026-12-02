@@ -269,8 +269,9 @@ corrective input to the remote process. Mode changes and mismatches remove it.
 
 ## Default terminal colors
 
-At startup, the client queries its terminal with OSC 10 and 11 without waiting
-for a reply. It keeps the latest reply for each color, and sends
+Version 9 appends `DefaultColors` to the client control enum. Whenever the
+client enters raw mode, at startup and after resuming from suspension, it
+queries its terminal with OSC 10 and 11 without waiting for a reply. It keeps the latest reply for each color, and sends
 `DefaultColors { epoch, foreground, background }` on changes and after each
 `Attached` when at least one color is known. Foreground and background are
 optional RGB byte triples. An absent field leaves that color unchanged; an
@@ -281,6 +282,9 @@ The server uses the reported colors as the defaults for OSC 10 and 11 queries
 and OSC 110 and 111 resets. Application overrides remain in effect until reset.
 Colors remain symbolic in the display model unless the application overrides
 them, so the local terminal still renders ordinary default colored text.
+Colors arrive after the first `Attached`, so a query the remote command makes
+before then still receives the built-in defaults. Replies must use the `rgb:` or
+`rgba:` form.
 
 ## Modern terminal state
 
