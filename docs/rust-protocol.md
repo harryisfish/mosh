@@ -3,9 +3,9 @@
 This is the implementation contract for the Rust client and server. The protocol
 is not compatible with the original Mosh wire protocol.
 
-The current Rust protocol is version 8, with ALPN `mosh-rs/8`. Both endpoints
-must use this version. Earlier Rust workers cannot resume with a version 8 client.
-Version 7 and older peers are rejected by bootstrap, grant, Attach, and ALPN validation.
+The current Rust protocol (`PROTOCOL_VERSION`) is 9, with ALPN `mosh-rs/9`.
+Both endpoints must use this version. Version 8 and older peers are rejected by
+bootstrap, grant, Attach, and ALPN validation.
 
 ## Ownership and authentication
 
@@ -13,7 +13,8 @@ The session actor owns one PTY and one terminal core. The network tasks never
 write the PTY. A disconnected connection cannot cancel accepted PTY input.
 Each connection has a strictly increasing attach attempt. The actor accepts
 only a larger attempt, assigns a new epoch, and checks that epoch when executing
-every input, resize, acknowledgement, detach, close, and probe message.
+every input, resize, default color update, acknowledgement, detach, close, and
+probe message.
 
 System OpenSSH authenticates a structured bootstrap request. Commands travel as
 JSON argv, never shell interpolation. The client generates a session client
@@ -167,7 +168,7 @@ The deadline does not apply inside paste, OSC/DCS/APC strings, or an identified
 X10 mouse event's three payload bytes. These bodies cannot execute local escape
 commands. The captured input tail is processed before a clock-only expiry.
 Suspension does not refresh keyboard deadlines. Refusals allocate no input seq
-and cannot be replayed later. The wire uses version 8; Linux F1-F5,
+and cannot be replayed later. Linux F1-F5,
 xterm F21-F24, Keypad Begin, and Keypad Equal use existing semantic keys.
 
 Empty-parameter rxvt `CSI a` through `CSI d` encode Shift arrows, and `SS3 a`
@@ -265,6 +266,25 @@ It is a prediction lifetime bound, not proof that a particular glyph was echoed.
 `PredictionContext` carries mode generation and PTY echo eligibility separately
 from input commits. Prediction is a reversible local overlay. It never sends
 corrective input to the remote process. Mode changes and mismatches remove it.
+
+## Default terminal colors
+
+Version 9 appends `DefaultColors` to the client control enum. Whenever the
+client enters raw mode, at startup and after resuming from suspension, it
+queries its terminal with OSC 10 and 11 without waiting for a reply. It keeps the latest reply for each color, and sends
+`DefaultColors { epoch, foreground, background }` on changes and after each
+`Attached` when at least one color is known. Foreground and background are
+optional RGB byte triples. An absent field leaves that color unchanged; an
+update with neither color is invalid. Terminal replies are consumed locally and
+do not enter the sequenced input stream.
+
+The server uses the reported colors as the defaults for OSC 10 and 11 queries
+and OSC 110 and 111 resets. Application overrides remain in effect until reset.
+Colors remain symbolic in the display model unless the application overrides
+them, so the local terminal still renders ordinary default colored text.
+Colors arrive after the first `Attached`, so a query the remote command makes
+before then still receives the built-in defaults. Replies must use the `rgb:` or
+`rgba:` form.
 
 ## Modern terminal state
 

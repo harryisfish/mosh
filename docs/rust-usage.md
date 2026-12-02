@@ -481,9 +481,11 @@ absence of fixture input and screen text.
 The [Mac mini acceptance report](rust-macmini-verification.md) records real SSH,
 debug/release, weak-network, Vim, tmux, and cmux checks, including their limits.
 
-Both Rust endpoints must use protocol version 8. Earlier Rust workers
+Both Rust endpoints must use protocol version 9. Earlier Rust workers
 cannot resume with the new client. No compatibility with the old Mosh wire
-protocol is provided. Worker crashes do
+protocol is provided. When the local terminal responds to color queries, remote
+programs can detect its default foreground and background and choose a matching
+theme. Startup does not wait for these replies. Worker crashes do
 not cause the command to restart. Effects are deduplicated within the live client
 process; external clipboard or notification side effects are not transactional
 across a client crash. Scrollback remains bounded on the server; the client shows
