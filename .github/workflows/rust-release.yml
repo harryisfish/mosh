@@ -80,7 +80,7 @@ jobs:
         run: |
           version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' rust/Cargo.toml)
           test "$GITHUB_REF_NAME" = "rust-v$version"
-      - run: cargo build -p mosh-rs --bins --examples --release --locked --target "$RELEASE_TARGET"
+      - run: cargo build -p mosh-rs --bins --example verify_display --example verify_core --release --locked --target "$RELEASE_TARGET"
       - name: Verify static musl linking
         if: endsWith(matrix.target, '-musl')
         shell: bash

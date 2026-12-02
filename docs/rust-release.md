@@ -6,7 +6,9 @@ Work on a separate branch. Update the version in `rust/Cargo.toml` and the
 `mosh-rs` entry in `Cargo.lock`. Add `docs/releases/rust-v<VERSION>.md` and update
 installation examples in both READMEs and `docs/rust-usage.md`.
 
-Open a PR and check the Rust release workflow. It builds these targets:
+Open a PR and check the Rust release workflow. Changes to release inputs such
+as the Rust version trigger it; Homebrew-only updates do not. It builds these
+targets:
 
 | OS | CPU | Targets |
 | --- | --- | --- |
@@ -19,20 +21,23 @@ Each target produces an archive containing both binaries. The musl jobs also
 produce `.deb` and `.rpm` packages with nFPM 2.48.0, using `packaging/nfpm.yaml`.
 They verify static linking and install the packages in distribution containers.
 The archive checks run `scripts/verify-rust-cli.py --network` on the extracted
-binaries.
+binaries. Release jobs compile the two examples those checks use:
+`verify_core` and `verify_display`.
 
 ## Publish the tag
 
-After merging the PR, tag its commit. For version 0.1.6:
+After merging the PR, confirm the merged commit passed CI on `master`, then tag
+it. For version 0.1.6:
 
 ```sh
 git tag rust-v0.1.6 <merged-commit>
 git push origin rust-v0.1.6
 ```
 
-The tag must match the Cargo package version. The tag workflow builds and
-verifies all six targets, checks the combined `SHA256SUMS`, and publishes six
-archives, two `.deb` packages, and two `.rpm` packages with the release notes.
+The workflow checks that the tag matches the Cargo package version. It does not
+check that the commit is on `master`. It builds and verifies all six targets,
+checks the combined `SHA256SUMS`, and publishes six archives, two `.deb`
+packages, and two `.rpm` packages with the release notes.
 Manual workflow dispatch builds packages without publishing a release.
 
 ## Update Homebrew
