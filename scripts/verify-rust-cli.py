@@ -247,6 +247,7 @@ def remote_fixture(mode, state):
                     line.append(byte)
     if mode == "soft-wrap":
         observed = []
+        updated = Path(state + ".chunks.new")
         received = Path(state + ".received")
         received.write_bytes(b"")
         Path(state + ".raw").write_bytes(b"")
@@ -264,11 +265,13 @@ def remote_fixture(mode, state):
                       b"\x1b[6;1H\x1b]2;SOFT_WRAP_" + str(index).encode() + b"\x1b\\"]
             Path(state + f".{index}.raw").write_bytes(b"".join(chunks))
             for chunk in chunks:
-                assert os.write(1, chunk) == len(chunk)
                 observed.append({"case": index, "kind": kind, "cols": cols, "rows": rows, "hex": chunk.hex()})
                 with Path(state + ".raw").open("ab") as output:
                     output.write(chunk)
-                Path(state + ".chunks").write_text(json.dumps(observed))
+                updated.write_text(json.dumps(observed))
+                updated.replace(state + ".chunks")
+                # The reader uses the case title as its signal that replay data is ready.
+                assert os.write(1, chunk) == len(chunk)
             if index != 5:
                 exact(b"next\r", timeout=30)
                 with received.open("ab") as output:
@@ -291,17 +294,19 @@ def remote_fixture(mode, state):
                 output.write(chunk)
     if mode == "combining":
         observed = []
+        updated = Path(state + ".chunks.new")
         received = Path(state + ".received")
         received.write_bytes(b"")
         Path(state + ".raw").write_bytes(b"")
         for name, chunks in COMBINING_CASES:
             title = b"\x1b]2;COMBINING_" + name.encode() + b"\x1b\\"
             for chunk in [*chunks, title]:
-                assert os.write(1, chunk) == len(chunk)
                 observed.append({"case": name, "hex": chunk.hex()})
                 with Path(state + ".raw").open("ab") as output:
                     output.write(chunk)
-                Path(state + ".chunks").write_text(json.dumps(observed))
+                updated.write_text(json.dumps(observed))
+                updated.replace(state + ".chunks")
+                assert os.write(1, chunk) == len(chunk)
                 time.sleep(0.04)
             exact(b"next\r", timeout=15)
             with received.open("ab") as output:
