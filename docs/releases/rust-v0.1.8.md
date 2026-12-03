@@ -8,9 +8,9 @@ suspension queries the colors again. Remote programs that read OSC 10 and 11 or
 query `CSI ? 996 n` see the new colors without reconnecting.
 
 The server implements mode 2031 for remote programs. A program that enables it
-receives `CSI ? 997 ; 1 n` or `CSI ? 997 ; 2 n` as soon as the background it
-sees moves between dark and light. Programs that only read colors at startup
+receives `CSI ? 997 ; 1 n` or `CSI ? 997 ; 2 n` when a local terminal scheme
+change moves the background it sees between dark and light. Programs that only read colors at startup
 still need a restart to pick up a change.
 
-This release keeps protocol v9 and ALPN `mosh-rs/9`, so 0.1.7 and 0.1.8
-endpoints interoperate. Scheme following needs 0.1.8 on both endpoints.
+This release keeps protocol v9 and ALPN `mosh-rs/9`. Install 0.1.8 on both
+endpoints; scheme following needs the new client and server.
