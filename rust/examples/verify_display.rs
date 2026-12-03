@@ -134,6 +134,30 @@ fn feed(decoder: &mut InputDecoder, bytes: &[u8]) -> Result<Vec<LocalEvent>> {
     Ok(events)
 }
 
+fn verify_color_scheme_input() -> Result<()> {
+    for chunks in [
+        vec![b"\x1b[?997;1n".as_slice()],
+        vec![b"\x1b[?997;".as_slice(), b"2n"],
+    ] {
+        let mut decoder = InputDecoder::new();
+        let mut events = Vec::new();
+        for chunk in chunks {
+            events.extend(feed(&mut decoder, chunk)?);
+        }
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, LocalEvent::ColorScheme(1 | 2)))
+        );
+        assert!(
+            events
+                .iter()
+                .all(|event| !matches!(event, LocalEvent::Input(_)))
+        );
+    }
+    Ok(())
+}
+
 fn verify_rxvt_input() -> Result<()> {
     let start = Instant::now();
     let deadline = start + Duration::from_millis(30);
@@ -2020,6 +2044,7 @@ fn main() -> Result<()> {
         .collect();
     assert!(status.starts_with("Connect failed"), "{status:?}");
     println!("connection errors render before the first remote screen");
+    verify_color_scheme_input()?;
     verify_soft_wrap()?;
     verify_input()?;
     verify_legacy_roundtrip()?;

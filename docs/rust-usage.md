@@ -490,3 +490,5 @@ not cause the command to restart. Effects are deduplicated within the live clien
 process; external clipboard or notification side effects are not transactional
 across a client crash. Scrollback remains bounded on the server; the client shows
 the active screen and does not provide a separate searchable history browser.
+
+During a session, terminals supporting DEC 2031 can notify mosh-rs when their light or dark scheme changes. mosh-rs refreshes the local default colors and forwards them to the server. Focus-in provides a rate-limited fallback for terminals without 2031 support.
