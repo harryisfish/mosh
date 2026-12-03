@@ -89,9 +89,7 @@ struct Observer {
     sync_started: Option<Instant>,
     sync_expired: bool,
     color_scheme_enabled: bool,
-    color_scheme: Option<u8>,
-    effective_background: Color,
-    configured_background: Color,
+    configured_background: [u8; 3],
 }
 impl TerminalModel {
     pub fn new(size: Size, clipboard_read: bool) -> Result<Self> {
@@ -104,6 +102,7 @@ impl TerminalModel {
             env!("CARGO_PKG_VERSION"),
             Box::new(collector.clone()),
         );
+        let (r, g, b, _) = terminal.palette().background.as_rgba_u8();
         Ok(Self {
             terminal,
             collector,
@@ -118,9 +117,7 @@ impl TerminalModel {
                 sync_started: None,
                 sync_expired: false,
                 color_scheme_enabled: false,
-                color_scheme: None,
-                effective_background: Color::Rgb([255; 3]),
-                configured_background: Color::Rgb([255; 3]),
+                configured_background: [r, g, b],
             },
             resources: BTreeMap::new(),
             failed: false,
@@ -131,7 +128,7 @@ impl TerminalModel {
         foreground: Option<[u8; 3]>,
         background: Option<[u8; 3]>,
     ) -> Result<Vec<u8>> {
-        let old_scheme = self.state.color_scheme;
+        let old_scheme = self.state.color_scheme();
         let mut base = self.terminal.get_config().color_palette();
         let mut palette = self.terminal.palette();
         for (rgb, style, default, effective) in [
@@ -155,20 +152,16 @@ impl TerminalModel {
                 }
             }
         }
-        let (r, g, b, _) = palette.background.as_rgba_u8();
-        self.state.configured_background = Color::Rgb([r, g, b]);
-        self.state.effective_background = Color::Rgb([r, g, b]);
+        let (r, g, b, _) = base.background.as_rgba_u8();
+        self.state.configured_background = [r, g, b];
         // Keep application overrides while changing the palette used by OSC 110/111.
         self.terminal.set_config(Arc::new(Config(base)));
         *self.terminal.palette_mut() = palette;
         self.terminal.implicit_palette_reset_if_same_as_configured();
-        if self.state.color_scheme_enabled {
-            let scheme = color_scheme(Color::Rgb([r, g, b]));
-            if old_scheme != Some(scheme) {
-                self.state.color_scheme = Some(scheme);
-                let mut replies = self.collector.clone();
-                write!(replies, "\x1b[?997;{scheme}n")?;
-            }
+        let scheme = self.state.color_scheme();
+        if self.state.color_scheme_enabled && scheme != old_scheme {
+            let mut replies = self.collector.clone();
+            write!(replies, "\x1b[?997;{scheme}n")?;
         }
         // The notification must reach an idle program now, not with its next output.
         self.collector.take()
@@ -646,8 +639,7 @@ impl Observer {
         if let Action::CSI(core::escape::CSI::Unspecified(query)) = action
             && query.to_string() == "?996n"
         {
-            let scheme = color_scheme(self.effective_background);
-            self.color_scheme = Some(scheme);
+            let scheme = self.color_scheme();
             write!(replies, "\x1b[?997;{scheme}n")?;
             return Ok(false);
         }
@@ -684,7 +676,7 @@ impl Observer {
         let effect = match action {
             Action::Esc(core::escape::Esc::Code(core::escape::EscCode::FullReset)) => {
                 self.default_colors = [Color::Default; 2];
-                self.effective_background = self.configured_background;
+                self.color_scheme_enabled = false;
                 None
             }
             Action::Control(core::escape::ControlCode::Bell) => Some(EffectKind::Bell),
@@ -697,9 +689,6 @@ impl Observer {
                         if let ColorOrQuery::Color(value) = value {
                             let (r, g, b, _) = value.as_rgba_u8();
                             *target = Color::Rgb([r, g, b]);
-                            if *first as u8 == 11 {
-                                self.effective_background = *target;
-                            }
                         }
                     }
                     None
@@ -707,9 +696,6 @@ impl Observer {
                 Osc::ResetDynamicColor(which) => {
                     if let Some(target) = self.default_colors.get_mut(*which as usize - 10) {
                         *target = Color::Default;
-                        if *which as u8 == 11 {
-                            self.effective_background = self.configured_background;
-                        }
                     }
                     None
                 }
@@ -823,8 +809,17 @@ impl Observer {
     }
 }
 
-fn color_scheme(color: Color) -> u8 {
-    let [r, g, b] = color.rgb().unwrap_or([255; 3]);
+impl Observer {
+    /// 1 for dark and 2 for light, from the background an application currently sees.
+    fn color_scheme(&self) -> u8 {
+        let [r, g, b] = self.default_colors[1]
+            .rgb()
+            .unwrap_or(self.configured_background);
+        color_scheme([r, g, b])
+    }
+}
+
+fn color_scheme([r, g, b]: [u8; 3]) -> u8 {
     let luminance = (0.2126 * f32::from(r) + 0.7152 * f32::from(g) + 0.0722 * f32::from(b)) / 255.0;
     if luminance < 0.5 { 1 } else { 2 }
 }

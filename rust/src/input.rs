@@ -1212,7 +1212,7 @@ impl LocalTerminal {
             io::Error::last_os_error()
         );
         self.tty.write_all(
-            b"\x1b[?2031h\x1b[?1049h\x1b[?6l\x1b[?69l\x1b[r\x1b[?7l\x1b[?2004h\x1b[?1004h\x1b[?1003h\x1b[?1006h\x1b[=31u\x1b[?25l",
+            b"\x1b[?2031h\x1b[?1049h\x1b[?6l\x1b[?69l\x1b[r\x1b[?7l\x1b[?2004h\x1b[?1004h\x1b[?1003h\x1b[?1006h\x1b[=31u\x1b[?25l\x1b]10;?\x1b\\\x1b]11;?\x1b\\",
         )?;
         self.tty.flush()?;
         Ok(())
@@ -1255,6 +1255,7 @@ impl LocalTerminal {
     }
 
     pub fn query_default_colors(&mut self) -> Result<()> {
+        require_foreground()?;
         self.tty.write_all(b"\x1b]10;?\x1b\\\x1b]11;?\x1b\\")?;
         self.tty.flush()?;
         Ok(())
