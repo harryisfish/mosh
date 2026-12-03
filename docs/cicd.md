@@ -53,7 +53,7 @@ Homebrew formula PR（手工更新并验证）
 
 ### 发布阶段
 
-推送 `rust-v*` tag 后，release workflow 为 GNU、musl、macOS Intel 和 Apple Silicon 构建六个目标。两个 macOS 目标都在 Hayabuild 的一次性 VM（`[hayabuild-macos, vm]`）上构建（Hayabuild 的 `$CI_CACHE_DIR` 目前无法承载 cargo target 目录，rustc 读回刚写入的目标文件时长度为 0）；Intel 目标交叉编译，只在 Rosetta 下确认二进制能加载并输出版本（Rosetta 下 PTY 时序验证不可靠）。其余目标都对解包后的二进制跑 CLI 冒烟验证；只有 PR 触发的预演会在 Apple Silicon 上额外跑 UDP 弱网验证，tag 构建不重复。PR 只在改动 Cargo 清单、发布说明、打包脚本或会被打进发布包的许可与文档文件时预演这条流程，普通代码 PR 不跑发布打包；macOS 上的 UDP 弱网验证因此只在版本 PR 和 tag 构建时运行。musl 目标额外生成 deb/rpm，并在 Alpine、Debian、Ubuntu、Fedora、openSUSE 容器中安装验证。所有 job 上传 artifact；`publish` 下载并合并这些 artifact，生成并校验 `SHA256SUMS` 后创建 Release。
+推送 `rust-v*` tag 后，release workflow 为 GNU、musl、macOS Intel 和 Apple Silicon 构建六个目标。两个 macOS 目标都在 Hayabuild 的一次性 VM（`[hayabuild-macos, vm]`）上构建（Hayabuild 的 `$CI_CACHE_DIR` 目前无法承载 cargo target 目录，rustc 读回刚写入的目标文件时长度为 0）；Intel 目标交叉编译，只在 Rosetta 下确认二进制能加载并输出版本（Rosetta 下 PTY 时序验证不可靠）。其余目标都对解包后的二进制跑 CLI 冒烟验证；只有 PR 触发的预演会在 Apple Silicon 上额外跑 UDP 弱网验证，tag 构建不重复。PR 只在改动 Cargo 清单、发布说明、打包脚本或会被打进发布包的许可与文档文件时预演这条流程，普通代码 PR 不跑发布打包；macOS 上的 UDP 弱网验证因此只在触发发布预演的 PR（通常是版本 PR）上运行。musl 目标额外生成 deb/rpm，并在 Alpine、Debian、Ubuntu、Fedora、openSUSE 容器中安装验证。所有 job 上传 artifact；`publish` 下载并合并这些 artifact，生成并校验 `SHA256SUMS` 后创建 Release。
 
 ### 回滚
 
