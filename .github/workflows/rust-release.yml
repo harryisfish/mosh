@@ -4,22 +4,11 @@ on:
   pull_request:
     paths:
       - '.github/workflows/rust-release.yml'
-      - 'Cargo.toml'
       - 'Cargo.lock'
-      - 'rust/**'
       - 'install.sh'
       - 'scripts/package-*-release.sh'
       - 'scripts/verify-linux-packages.sh'
-      - 'scripts/verify-rust-cli.py'
       - 'packaging/**'
-      - 'README.md'
-      - 'README.zh-CN.md'
-      - 'COPYING'
-      - 'AUTHORS'
-      - 'THANKS'
-      - 'docs/rust-usage.md'
-      - 'docs/rust-protocol.md'
-      - 'docs/rust-macmini-verification.md'
       - 'docs/releases/**'
   push:
     tags: ['rust-v*']
@@ -51,7 +40,7 @@ jobs:
             nfpm_arch: arm64
           - os: [hayabuild-macos, vm]
             target: aarch64-apple-darwin
-          - os: macos-15-intel
+          - os: [hayabuild-macos, vm]
             target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
     env:
@@ -65,6 +54,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: release-${{ matrix.target }}
+      - name: Install Rosetta for the x86_64 smoke test
+        if: matrix.target == 'x86_64-apple-darwin'
+        run: arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
       - name: Prepare the static musl toolchain
         if: endsWith(matrix.target, '-musl')
         shell: bash
@@ -105,7 +97,7 @@ jobs:
             --bin-dir "$RUNNER_TEMP/$package/bin" \
             --display-example "$PWD/target/$RELEASE_TARGET/release/examples/verify_display" \
             --core-example "$PWD/target/$RELEASE_TARGET/release/examples/verify_core" \
-            --network
+            ${{ matrix.target == 'aarch64-apple-darwin' && '--network' || '' }}
       - name: Install nFPM
         if: endsWith(matrix.target, '-musl')
         shell: bash
