@@ -63,6 +63,8 @@ jobs:
         with:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
+        # Tag builds compile from scratch so a poisoned shared cache cannot reach released binaries.
+        if: github.ref_type != 'tag'
         with:
           key: release-${{ matrix.target }}
       - name: Prepare the static musl toolchain
