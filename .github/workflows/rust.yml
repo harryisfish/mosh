@@ -13,6 +13,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
+
 jobs:
   quality:
     strategy:
@@ -20,9 +24,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    env:
-      CARGO_PROFILE_DEV_DEBUG: '0'
-      CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -38,5 +39,40 @@ jobs:
       - run: target/debug/examples/verify_transport
       - run: target/debug/examples/verify_display
       - run: target/debug/examples/verify_session
-      # The ~6 minute impaired-UDP suite runs once, on Linux; macOS keeps the PTY/CLI smoke.
-      - run: python3 scripts/verify-rust-cli.py ${{ runner.os == 'Linux' && '--network' || '' }}
+      # Linux covers the base CLI checks in the network relay shard.
+      - if: runner.os == 'macOS'
+        run: python3 scripts/verify-rust-cli.py
+
+  # The real PTY/UDP CLI suite is mostly fixed waits, so it is split across free runners.
+  network:
+    name: network (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: relay
+            args: --network --no-network-suites
+          - suite: saturated
+            args: --saturated-input
+          - suite: liveness
+            args: --liveness
+          - suite: media
+            args: --image-paste,--soft-wrap,--combining,--legacy-input,--redraw
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ matrix.suite == 'relay' }}
+      - run: cargo build -p mosh-rs --bins --examples --locked
+      - env:
+          SUITE_ARGS: ${{ matrix.args }}
+        run: |
+          IFS=',' read -ra runs <<< "$SUITE_ARGS"
+          for args in "${runs[@]}"; do
+            # shellcheck disable=SC2086
+            python3 scripts/verify-rust-cli.py $args \
+              --display-example target/debug/examples/verify_display \
+              --core-example target/debug/examples/verify_core
+          done

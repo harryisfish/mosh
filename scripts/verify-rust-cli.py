@@ -2546,7 +2546,7 @@ def verify_baseline(bin_dir, evidence_dir=None):
     print(f"CLI deterministic baseline passed; evidence={evidence_dir}", flush=True)
 
 
-def verify(bin_dir, network, diagnostics=False, evidence_dir=None, display_example=None, core_example=None):
+def verify(bin_dir, network, diagnostics=False, evidence_dir=None, display_example=None, core_example=None, suites=True):
     DIAGNOSTIC_FILES.clear()
     script = str(Path(__file__).resolve())
     client = str(bin_dir / "mosh-rs")
@@ -2647,12 +2647,13 @@ else:
                                    state, termination)
         print("CLI running background clients exit on TERM/HUP without touching the terminal or ending the remote command", flush=True)
 
-        if network:
+        if network and suites:
             verify_image_paste(bin_dir, temporary, evidence_dir=evidence_dir)
             verify_soft_wrap(bin_dir, temporary, evidence_dir, display_example)
             verify_combining(bin_dir, temporary, evidence_dir, core_example)
             verify_legacy_input(bin_dir, temporary, evidence_dir)
             verify_redraw(bin_dir, temporary, evidence_dir, display_example)
+        if network:
             state = str(Path(temporary) / "network.json")
             wrapper = Path(temporary) / "bootstrap-proxy"
             wrapper.write_text(f"#!{sys.executable}\nimport runpy,sys\nsys.argv={[script, '--proxy', server, state]!r}+sys.argv[1:]\nrunpy.run_path({script!r},run_name='__main__')\n")
@@ -2701,8 +2702,9 @@ else:
                 process.close()
                 cleanup(state)
             print("CLI recovered through a UDP outage with queued input applied once and the original command still running", flush=True)
-            verify_saturated_input(bin_dir, temporary)
-            verify_liveness(bin_dir, temporary, evidence_dir)
+            if suites:
+                verify_saturated_input(bin_dir, temporary)
+                verify_liveness(bin_dir, temporary, evidence_dir)
         if diagnostics:
             verify_diagnostics(client, server, script, temporary)
             check_diagnostics(evidence_dir)
@@ -3095,6 +3097,7 @@ if __name__ == "__main__":
     parser.add_argument("--core-example", type=Path, help="path to the verify_core example used by combining verification")
     parser.add_argument("--image-paste", action="store_true", help="exercise image uploads, path rewriting, failure recovery and UDP reconnect through real PTYs")
     parser.add_argument("--network", action="store_true", help="also exercise raw input over impaired UDP and automatic reconnect")
+    parser.add_argument("--no-network-suites", action="store_true", help="with --network, skip the suites that have their own flag so CI can run them in parallel")
     parser.add_argument("--liveness", action="store_true", help="exercise idle, one-way UDP loss, pending input and SIGCONT confirmation")
     parser.add_argument("--legacy-input", action="store_true", help="exercise legacy key deadlines, exact PTY bytes and management recovery")
     parser.add_argument("--redraw", action="store_true", help="exercise cached Ctrl-L redraw, key identity, images, effects and rejected input")
@@ -3134,4 +3137,5 @@ if __name__ == "__main__":
     else:
         verify(arguments.bin_dir.resolve(), arguments.network, arguments.diagnostics, arguments.evidence_dir,
                arguments.display_example.resolve() if arguments.display_example else None,
-               arguments.core_example.resolve() if arguments.core_example else None)
+               arguments.core_example.resolve() if arguments.core_example else None,
+               suites=not arguments.no_network_suites)

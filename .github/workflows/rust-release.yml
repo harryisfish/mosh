@@ -106,7 +106,7 @@ jobs:
             --bin-dir "$RUNNER_TEMP/$package/bin" \
             --display-example "$PWD/target/$RELEASE_TARGET/release/examples/verify_display" \
             --core-example "$PWD/target/$RELEASE_TARGET/release/examples/verify_core" \
-            ${{ matrix.target == 'aarch64-apple-darwin' && '--network' || '' }}
+            ${{ github.event_name == 'pull_request' && matrix.target == 'aarch64-apple-darwin' && '--network' || '' }}
       - name: Install nFPM
         if: endsWith(matrix.target, '-musl')
         shell: bash

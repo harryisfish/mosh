@@ -45,15 +45,15 @@ Homebrew formula PR（手工更新并验证）
 
 ### PR 阶段
 
-`.github/workflows/rust.yml` 在 GitHub 托管的 Ubuntu 和 macOS 上运行 Clippy、单元测试、examples 和真实 PTY CLI 验证；格式检查和约 6 分钟的 UDP 弱网验证（`--network`）只在 Ubuntu 上运行。`.github/workflows/security.yml` 使用 `cargo audit` 检查依赖漏洞；当前仓库已有基线漏洞，因此扫描暂时报告但不阻塞合并，升级依赖清零后应移除 `continue-on-error`。仓库管理员启用 GitHub Dependency graph 后，可再将 dependency review 作为 required check。
+`.github/workflows/rust.yml` 全部使用 GitHub 托管 runner：Ubuntu 和 macOS 运行 Clippy、单元测试和 examples，macOS 另跑真实 PTY CLI 冒烟验证；格式检查只在 Ubuntu 上运行。真实 PTY/UDP CLI 验证大多是固定等待，拆成 `network (relay|saturated|liveness|media)` 四个 Ubuntu job 并行运行。`.github/workflows/security.yml` 使用 `cargo audit` 检查依赖漏洞；当前仓库已有基线漏洞，因此扫描暂时报告但不阻塞合并，升级依赖清零后应移除 `continue-on-error`。仓库管理员启用 GitHub Dependency graph 后，可再将 dependency review 作为 required check。
 
 ### 合并后阶段
 
-合并到 `master` 会重新运行同一套 CI，确保 PR 合并队列没有改变验证结果。`.github/workflows/security.yml` 每周和依赖相关变更运行 `cargo audit`。
+合并到 `master` 会重新运行同一套 CI，确保 PR 合并队列没有改变验证结果。`.github/workflows/security.yml` 只在每周定时和依赖相关的 PR 上运行 `cargo audit`。
 
 ### 发布阶段
 
-推送 `rust-v*` tag 后，release workflow 为 GNU、musl、macOS Intel 和 Apple Silicon 构建六个目标。两个 macOS 目标都在 Hayabuild 的一次性 VM（`[hayabuild-macos, vm]`）上构建，Intel 目标交叉编译并在 Rosetta 下验证。每个目标都对解包后的二进制跑 CLI 冒烟验证，只有 Apple Silicon 额外跑 UDP 弱网验证。PR 只在改动 Cargo 清单、发布说明、打包脚本或会被打进发布包的许可与文档文件时预演这条流程，普通代码 PR 不跑发布打包；macOS 上的 UDP 弱网验证因此只在版本 PR 和 tag 构建时运行。musl 目标额外生成 deb/rpm，并在 Alpine、Debian、Ubuntu、Fedora、openSUSE 容器中安装验证。所有 job 上传 artifact；`publish` 下载并合并这些 artifact，生成并校验 `SHA256SUMS` 后创建 Release。
+推送 `rust-v*` tag 后，release workflow 为 GNU、musl、macOS Intel 和 Apple Silicon 构建六个目标。两个 macOS 目标都在 Hayabuild 的一次性 VM（`[hayabuild-macos, vm]`）上构建，Intel 目标交叉编译并在 Rosetta 下验证。每个目标都对解包后的二进制跑 CLI 冒烟验证；只有 PR 触发的预演会在 Apple Silicon 上额外跑 UDP 弱网验证，tag 构建不重复。PR 只在改动 Cargo 清单、发布说明、打包脚本或会被打进发布包的许可与文档文件时预演这条流程，普通代码 PR 不跑发布打包；macOS 上的 UDP 弱网验证因此只在版本 PR 和 tag 构建时运行。musl 目标额外生成 deb/rpm，并在 Alpine、Debian、Ubuntu、Fedora、openSUSE 容器中安装验证。所有 job 上传 artifact；`publish` 下载并合并这些 artifact，生成并校验 `SHA256SUMS` 后创建 Release。
 
 ### 回滚
 
