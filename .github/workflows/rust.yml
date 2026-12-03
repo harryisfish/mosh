@@ -13,23 +13,26 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
+
 jobs:
   quality:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, hayabuild-macos]
+        # macos-15-intel: hosted arm64 macOS runners are repeatedly not acquired.
+        os: [ubuntu-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    env:
-      CARGO_PROFILE_DEV_DEBUG: '0'
-      CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt -p mosh-rs -- --check
+      - if: runner.os == 'Linux'
+        run: cargo fmt -p mosh-rs -- --check
       - run: cargo clippy -p mosh-rs --all-targets --locked -- -D warnings
       - run: cargo test -p mosh-rs --locked
       - run: cargo build -p mosh-rs --bins --examples --locked
@@ -37,4 +40,40 @@ jobs:
       - run: target/debug/examples/verify_transport
       - run: target/debug/examples/verify_display
       - run: target/debug/examples/verify_session
-      - run: python3 scripts/verify-rust-cli.py --network
+      # Linux covers the base CLI checks in the network relay shard.
+      - if: runner.os == 'macOS'
+        run: python3 scripts/verify-rust-cli.py
+
+  # The real PTY/UDP CLI suite is mostly fixed waits, so it is split across free runners.
+  network:
+    name: network (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: relay
+            args: --network --no-network-suites
+          - suite: saturated
+            args: --saturated-input
+          - suite: liveness
+            args: --liveness
+          - suite: media
+            args: --image-paste,--soft-wrap,--combining,--legacy-input,--redraw
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ matrix.suite == 'relay' }}
+      - run: cargo build -p mosh-rs --bins --examples --locked
+      - env:
+          SUITE_ARGS: ${{ matrix.args }}
+        run: |
+          IFS=',' read -ra runs <<< "$SUITE_ARGS"
+          for args in "${runs[@]}"; do
+            # shellcheck disable=SC2086
+            python3 scripts/verify-rust-cli.py $args \
+              --display-example target/debug/examples/verify_display \
+              --core-example target/debug/examples/verify_core
+          done
