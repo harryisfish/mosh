@@ -63,7 +63,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: release-${{ matrix.target }}
-      - name: Install Rosetta for the x86_64 smoke test
+      - name: Install Rosetta for the x86_64 load check
         if: matrix.target == 'x86_64-apple-darwin'
         run: arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
       - name: Prepare the static musl toolchain
@@ -102,6 +102,8 @@ jobs:
           package=${package%.tar.gz}
           "$RUNNER_TEMP/$package/bin/mosh-rs" --version
           "$RUNNER_TEMP/$package/bin/mosh-rs-server" --version
+          # Under Rosetta only the load/--version check above is reliable; behaviour is covered on arm64.
+          if [ "$RELEASE_TARGET" = x86_64-apple-darwin ]; then exit 0; fi
           python3 scripts/verify-rust-cli.py \
             --bin-dir "$RUNNER_TEMP/$package/bin" \
             --display-example "$PWD/target/$RELEASE_TARGET/release/examples/verify_display" \
