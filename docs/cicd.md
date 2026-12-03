@@ -45,7 +45,7 @@ Homebrew formula PR（手工更新并验证）
 
 ### PR 阶段
 
-`.github/workflows/rust.yml` 在 Ubuntu 和 macOS 上运行格式检查、Clippy、单元测试、examples、真实 PTY/网络 CLI 验证。`.github/workflows/security.yml` 使用 `cargo audit` 检查依赖漏洞；当前仓库已有基线漏洞，因此扫描暂时报告但不阻塞合并，升级依赖清零后应移除 `continue-on-error`。仓库管理员启用 GitHub Dependency graph 后，可再将 dependency review 作为 required check。
+`.github/workflows/rust.yml` 在 Ubuntu 和 macOS（Hayabuild `hayabuild-macos` runner）上运行格式检查、Clippy、单元测试、examples、真实 PTY/网络 CLI 验证。`.github/workflows/security.yml` 使用 `cargo audit` 检查依赖漏洞；当前仓库已有基线漏洞，因此扫描暂时报告但不阻塞合并，升级依赖清零后应移除 `continue-on-error`。仓库管理员启用 GitHub Dependency graph 后，可再将 dependency review 作为 required check。
 
 ### 合并后阶段
 
@@ -53,7 +53,7 @@ Homebrew formula PR（手工更新并验证）
 
 ### 发布阶段
 
-推送 `rust-v*` tag 后，release workflow 为 GNU、musl、macOS Intel 和 Apple Silicon 构建六个目标。musl 目标额外生成 deb/rpm，并在 Alpine、Debian、Ubuntu、Fedora、openSUSE 容器中安装验证。所有 job 上传 artifact；`publish` 下载并合并这些 artifact，生成并校验 `SHA256SUMS` 后创建 Release。
+推送 `rust-v*` tag 后，release workflow 为 GNU、musl、macOS Intel 和 Apple Silicon 构建六个目标；Apple Silicon 在 Hayabuild 的一次性 VM（`[hayabuild-macos, vm]`）上构建，Intel 仍用 GitHub 托管的 `macos-15-intel`。musl 目标额外生成 deb/rpm，并在 Alpine、Debian、Ubuntu、Fedora、openSUSE 容器中安装验证。所有 job 上传 artifact；`publish` 下载并合并这些 artifact，生成并校验 `SHA256SUMS` 后创建 Release。
 
 ### 回滚
 

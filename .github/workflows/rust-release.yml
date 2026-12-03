@@ -49,7 +49,7 @@ jobs:
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
             nfpm_arch: arm64
-          - os: macos-26
+          - os: [hayabuild-macos, vm]
             target: aarch64-apple-darwin
           - os: macos-15-intel
             target: x86_64-apple-darwin
