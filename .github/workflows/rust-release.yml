@@ -57,17 +57,18 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
       # Hayabuild keeps $CI_CACHE_DIR on the Mac between jobs of this repository.
+      # Set it after the toolchain step so rustup stays where the runner installed it.
       - name: Keep cargo caches warm on Hayabuild
         if: runner.os == 'macOS'
         run: |
           test -n "$CI_CACHE_DIR"
+          mkdir -p "$CI_CACHE_DIR/cargo-home"
           echo "CARGO_HOME=$CI_CACHE_DIR/cargo-home" >> "$GITHUB_ENV"
           echo "CARGO_TARGET_DIR=$CI_CACHE_DIR/cargo-target" >> "$GITHUB_ENV"
-          echo "$CI_CACHE_DIR/cargo-home/bin" >> "$GITHUB_PATH"
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         if: runner.os != 'macOS'
         with:
