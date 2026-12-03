@@ -48,11 +48,11 @@ impl Collector {
     }
 }
 
-#[derive(Debug)]
-struct Config;
+#[derive(Debug, Default)]
+struct Config(core::color::ColorPalette);
 impl core::TerminalConfiguration for Config {
     fn color_palette(&self) -> core::color::ColorPalette {
-        Default::default()
+        self.0.clone()
     }
     fn enable_kitty_graphics(&self) -> bool {
         true
@@ -95,7 +95,7 @@ impl TerminalModel {
         let collector = Collector::default();
         let terminal = core::Terminal::new(
             core_size(size),
-            Arc::new(Config),
+            Arc::new(Config::default()),
             "mosh-rs",
             env!("CARGO_PKG_VERSION"),
             Box::new(collector.clone()),
@@ -117,6 +117,35 @@ impl TerminalModel {
             resources: BTreeMap::new(),
             failed: false,
         })
+    }
+    pub fn set_default_colors(&mut self, foreground: Option<[u8; 3]>, background: Option<[u8; 3]>) {
+        let mut base = self.terminal.get_config().color_palette();
+        let mut palette = self.terminal.palette();
+        for (rgb, style, default, effective) in [
+            (
+                foreground,
+                &self.state.default_colors[0],
+                &mut base.foreground,
+                &mut palette.foreground,
+            ),
+            (
+                background,
+                &self.state.default_colors[1],
+                &mut base.background,
+                &mut palette.background,
+            ),
+        ] {
+            if let Some([r, g, b]) = rgb {
+                *default = core::color::RgbColor::new_8bpc(r, g, b).into();
+                if *style == Color::Default {
+                    *effective = *default;
+                }
+            }
+        }
+        // Keep application overrides while changing the palette used by OSC 110/111.
+        self.terminal.set_config(Arc::new(Config(base)));
+        *self.terminal.palette_mut() = palette;
+        self.terminal.implicit_palette_reset_if_same_as_configured();
     }
     fn healthy(&self) -> Result<()> {
         ensure!(

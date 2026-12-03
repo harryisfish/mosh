@@ -14,7 +14,7 @@ choose another directory. To pin a release:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/harryisfish/mosh/master/install.sh | \
-	bash -s -- --version 0.1.6
+	bash -s -- --version 0.1.7
 ```
 
 To inspect the script first, download it and run:
@@ -52,19 +52,19 @@ sha256sum --ignore-missing -c SHA256SUMS
 For Debian or Ubuntu on x86_64:
 
 ```sh
-sudo apt install ./mosh-rs_0.1.6-1_amd64.deb
+sudo apt install ./mosh-rs_0.1.7-1_amd64.deb
 ```
 
 For Fedora on x86_64:
 
 ```sh
-sudo dnf install ./mosh-rs-0.1.6-1.x86_64.rpm
+sudo dnf install ./mosh-rs-0.1.7-1.x86_64.rpm
 ```
 
 For openSUSE on x86_64:
 
 ```sh
-sudo zypper install --allow-unsigned-rpm ./mosh-rs-0.1.6-1.x86_64.rpm
+sudo zypper install --allow-unsigned-rpm ./mosh-rs-0.1.7-1.x86_64.rpm
 ```
 
 On arm64, use the `arm64.deb` or `aarch64.rpm` asset instead.
@@ -90,13 +90,13 @@ Download `SHA256SUMS` beside the archive. Verify it before extracting:
 - macOS: `shasum -a 256 --ignore-missing -c SHA256SUMS`
 - Linux: `sha256sum --ignore-missing -c SHA256SUMS`
 
-For example, install version 0.1.6 on an Apple Silicon Mac:
+For example, install version 0.1.7 on an Apple Silicon Mac:
 
 ```sh
-tar -xzf mosh-rs-0.1.6-aarch64-apple-darwin.tar.gz
+tar -xzf mosh-rs-0.1.7-aarch64-apple-darwin.tar.gz
 mkdir -p "$HOME/.local/bin"
-install -m 755 mosh-rs-0.1.6-aarch64-apple-darwin/bin/mosh-rs \
-	mosh-rs-0.1.6-aarch64-apple-darwin/bin/mosh-rs-server "$HOME/.local/bin/"
+install -m 755 mosh-rs-0.1.7-aarch64-apple-darwin/bin/mosh-rs \
+	mosh-rs-0.1.7-aarch64-apple-darwin/bin/mosh-rs-server "$HOME/.local/bin/"
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
@@ -481,9 +481,11 @@ absence of fixture input and screen text.
 The [Mac mini acceptance report](rust-macmini-verification.md) records real SSH,
 debug/release, weak-network, Vim, tmux, and cmux checks, including their limits.
 
-Both Rust endpoints must use protocol version 8. Earlier Rust workers
+Both Rust endpoints must use protocol version 9. Earlier Rust workers
 cannot resume with the new client. No compatibility with the old Mosh wire
-protocol is provided. Worker crashes do
+protocol is provided. When the local terminal responds to color queries, remote
+programs can detect its default foreground and background and choose a matching
+theme. Startup does not wait for these replies. Worker crashes do
 not cause the command to restart. Effects are deduplicated within the live client
 process; external clipboard or notification side effects are not transactional
 across a client crash. Scrollback remains bounded on the server; the client shows

@@ -660,6 +660,20 @@ fn verify_legacy_input() -> Result<()> {
             data: Some("a".into())
         }]
     );
+    assert!(
+        reply
+            .feed(b"\x1b]10;rgb:ffff/8000/00", PasteAdmission::Capture, start)?
+            .is_empty()
+    );
+    assert_eq!(
+        reply.feed(b"00\x07\x1b]11;rgb:ab/CD/12\x1b\\\x1b]10;rgba:f/123/0/ffff\x07\x1b]11;rgb:10000/00/00\x07x", PasteAdmission::Capture, start)?,
+        vec![
+            LocalEvent::DefaultColor { foreground: true, rgb: [255, 128, 0] },
+            LocalEvent::DefaultColor { foreground: false, rgb: [171, 205, 18] },
+            LocalEvent::DefaultColor { foreground: true, rgb: [255, 18, 0] },
+            LocalEvent::Input(printable('x')),
+        ]
+    );
     let mut x10 = InputDecoder::new();
     assert!(
         x10.feed(b"\x1b[M", PasteAdmission::Capture, start)?

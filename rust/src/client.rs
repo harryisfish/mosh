@@ -65,6 +65,7 @@ struct Link {
     rendered_ack: u64,
     effects_ack: u64,
     resize_sent: u64,
+    default_colors_sent: [Option<[u8; 3]>; 2],
     start: watch::Sender<bool>,
     probe: ProbeMonitor,
 }
@@ -450,6 +451,7 @@ async fn open_link(
         rendered_ack: 0,
         effects_ack: 0,
         resize_sent: 0,
+        default_colors_sent: [None; 2],
         start,
         probe: ProbeMonitor::new(Instant::now()),
     })
@@ -1281,6 +1283,7 @@ pub async fn run(endpoint: ClientEndpoints, grant: Grant, options: ClientOptions
     let mut pending_frame: Option<Frame> = None;
     let mut effects = BTreeMap::<u64, Effect>::new();
     let mut clipboard_queries = VecDeque::<(u64, String, Instant)>::new();
+    let mut default_colors = [None; 2];
     let mut resize_generation = 1u64;
     let mut remote_exit: Option<(i32, u64, u64)> = None;
     let mut resync_pending = false;
@@ -1553,6 +1556,9 @@ pub async fn run(endpoint: ClientEndpoints, grant: Grant, options: ClientOptions
                             image_input.accept(vec![response], false, &mut pending, display)?;
                         }
                     }
+                    LocalEvent::DefaultColor { foreground, rgb } => {
+                        default_colors[usize::from(!foreground)] = Some(rgb);
+                    }
                     LocalEvent::Rejected(reason) => {
                         if !pending.is_closing() {
                             pending.notice_presented = false;
@@ -1634,6 +1640,16 @@ pub async fn run(endpoint: ClientEndpoints, grant: Grant, options: ClientOptions
             refresh_status(display, &pending, &mut link, help_visible, &connection_status, &mut shown_status)?;
             pending.notice_presented = true;
             if let Some(active) = link.as_mut() {
+                let [foreground, background] = default_colors;
+                if active.default_colors_sent != default_colors
+                    && active.output.try_send(ClientMessage::DefaultColors {
+                        epoch: active.epoch,
+                        foreground,
+                        background,
+                    }).is_ok()
+                {
+                    active.default_colors_sent = default_colors;
+                }
                 if let CloseState::Requested { after_sequence, queued_epoch } = &mut pending.close
                     && active.sent_through >= *after_sequence
                     && committed >= *after_sequence
@@ -1700,6 +1716,9 @@ pub async fn run(endpoint: ClientEndpoints, grant: Grant, options: ClientOptions
                     active.probe.tick(Instant::now(), active.epoch, &active.output, &mut probe_nonce)?;
                 }
                 for (_, input) in pending.records.range((std::ops::Bound::Excluded(active.sent_through), std::ops::Bound::Unbounded)).take(8) {
+                    if active.default_colors_sent != default_colors {
+                        break;
+                    }
                     let record = &input.record;
                     if active
                         .output
