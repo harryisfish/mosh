@@ -20,8 +20,8 @@ produce `.deb` and `.rpm` packages with nFPM 2.48.0, using `packaging/nfpm.yaml`
 They verify static linking and install the packages in distribution containers.
 The archive checks run `scripts/verify-rust-cli.py` on the extracted binaries.
 Only pull-request rehearsals of `aarch64-apple-darwin` add `--network`; Linux CI
-already runs the impaired-UDP suite on every PR. Both macOS targets build on Hayabuild with cargo
-caches kept in its per-repository `$CI_CACHE_DIR`; `x86_64-apple-darwin` is cross-compiled there and checked under Rosetta.
+already runs the impaired-UDP suite on every PR. Both macOS targets build on a fresh Hayabuild
+VM; `x86_64-apple-darwin` is cross-compiled there and checked under Rosetta.
 
 ## Publish the tag
 

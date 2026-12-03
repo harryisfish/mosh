@@ -47,9 +47,9 @@ jobs:
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
             nfpm_arch: arm64
-          - os: hayabuild-macos
+          - os: [hayabuild-macos, vm]
             target: aarch64-apple-darwin
-          - os: hayabuild-macos
+          - os: [hayabuild-macos, vm]
             target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
     env:
@@ -60,17 +60,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      # Hayabuild keeps $CI_CACHE_DIR on the Mac between jobs of this repository.
-      # Set it after the toolchain step so rustup stays where the runner installed it.
-      - name: Keep cargo caches warm on Hayabuild
-        if: runner.os == 'macOS'
-        run: |
-          test -n "$CI_CACHE_DIR"
-          mkdir -p "$CI_CACHE_DIR/cargo-home"
-          echo "CARGO_HOME=$CI_CACHE_DIR/cargo-home" >> "$GITHUB_ENV"
-          echo "CARGO_TARGET_DIR=$CI_CACHE_DIR/cargo-target" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
-        if: runner.os != 'macOS'
         with:
           key: release-${{ matrix.target }}
       - name: Install Rosetta for the x86_64 smoke test
@@ -114,8 +104,8 @@ jobs:
           "$RUNNER_TEMP/$package/bin/mosh-rs-server" --version
           python3 scripts/verify-rust-cli.py \
             --bin-dir "$RUNNER_TEMP/$package/bin" \
-            --display-example "${CARGO_TARGET_DIR:-$PWD/target}/$RELEASE_TARGET/release/examples/verify_display" \
-            --core-example "${CARGO_TARGET_DIR:-$PWD/target}/$RELEASE_TARGET/release/examples/verify_core" \
+            --display-example "$PWD/target/$RELEASE_TARGET/release/examples/verify_display" \
+            --core-example "$PWD/target/$RELEASE_TARGET/release/examples/verify_core" \
             ${{ github.event_name == 'pull_request' && matrix.target == 'aarch64-apple-darwin' && '--network' || '' }}
       - name: Install nFPM
         if: endsWith(matrix.target, '-musl')
