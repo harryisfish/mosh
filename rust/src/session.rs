@@ -735,7 +735,10 @@ impl RunningSession {
                     foreground.is_some() || background.is_some(),
                     "empty default colors"
                 );
-                self.terminal.set_default_colors(foreground, background);
+                let replies = self.terminal.set_default_colors(foreground, background)?;
+                if !replies.is_empty() {
+                    self.queue(None, replies)?;
+                }
             }
             ClientMessage::Detach {
                 epoch: message_epoch,

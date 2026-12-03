@@ -88,6 +88,8 @@ struct Observer {
     generation: u64,
     sync_started: Option<Instant>,
     sync_expired: bool,
+    color_scheme_enabled: bool,
+    configured_background: [u8; 3],
 }
 impl TerminalModel {
     pub fn new(size: Size, clipboard_read: bool) -> Result<Self> {
@@ -100,6 +102,7 @@ impl TerminalModel {
             env!("CARGO_PKG_VERSION"),
             Box::new(collector.clone()),
         );
+        let (r, g, b, _) = terminal.palette().background.as_rgba_u8();
         Ok(Self {
             terminal,
             collector,
@@ -113,12 +116,19 @@ impl TerminalModel {
                 generation: 1,
                 sync_started: None,
                 sync_expired: false,
+                color_scheme_enabled: false,
+                configured_background: [r, g, b],
             },
             resources: BTreeMap::new(),
             failed: false,
         })
     }
-    pub fn set_default_colors(&mut self, foreground: Option<[u8; 3]>, background: Option<[u8; 3]>) {
+    pub fn set_default_colors(
+        &mut self,
+        foreground: Option<[u8; 3]>,
+        background: Option<[u8; 3]>,
+    ) -> Result<Vec<u8>> {
+        let old_scheme = self.state.color_scheme();
         let mut base = self.terminal.get_config().color_palette();
         let mut palette = self.terminal.palette();
         for (rgb, style, default, effective) in [
@@ -142,10 +152,19 @@ impl TerminalModel {
                 }
             }
         }
+        let (r, g, b, _) = base.background.as_rgba_u8();
+        self.state.configured_background = [r, g, b];
         // Keep application overrides while changing the palette used by OSC 110/111.
         self.terminal.set_config(Arc::new(Config(base)));
         *self.terminal.palette_mut() = palette;
         self.terminal.implicit_palette_reset_if_same_as_configured();
+        let scheme = self.state.color_scheme();
+        if self.state.color_scheme_enabled && scheme != old_scheme {
+            let mut replies = self.collector.clone();
+            write!(replies, "\x1b[?997;{scheme}n")?;
+        }
+        // The notification must reach an idle program now, not with its next output.
+        self.collector.take()
     }
     fn healthy(&self) -> Result<()> {
         ensure!(
@@ -616,8 +635,32 @@ impl Observer {
                 .checked_add(1)
                 .ok_or_else(|| anyhow!("mode generation exhausted"))?;
         }
+        // The parser only knows DSR 5 and 6, so the color scheme query arrives unspecified.
+        if let Action::CSI(core::escape::CSI::Unspecified(query)) = action
+            && query.to_string() == "?996n"
+        {
+            let scheme = self.color_scheme();
+            write!(replies, "\x1b[?997;{scheme}n")?;
+            return Ok(false);
+        }
         if let Action::CSI(core::escape::CSI::Mode(mode)) = action {
             let mode = mode.to_string();
+            if mode == "?2031h" {
+                self.color_scheme_enabled = true;
+                return Ok(false);
+            }
+            if mode == "?2031l" {
+                self.color_scheme_enabled = false;
+                return Ok(false);
+            }
+            if mode == "?2031$p" {
+                write!(
+                    replies,
+                    "\x1b[?2031;{}$y",
+                    if self.color_scheme_enabled { 1 } else { 2 }
+                )?;
+                return Ok(false);
+            }
             if mode == "?2026h" {
                 if !self.sync_expired && self.sync_started.is_none() {
                     self.sync_started = Some(Instant::now());
@@ -633,6 +676,7 @@ impl Observer {
         let effect = match action {
             Action::Esc(core::escape::Esc::Code(core::escape::EscCode::FullReset)) => {
                 self.default_colors = [Color::Default; 2];
+                self.color_scheme_enabled = false;
                 None
             }
             Action::Control(core::escape::ControlCode::Bell) => Some(EffectKind::Bell),
@@ -764,6 +808,31 @@ impl Observer {
         Ok(true)
     }
 }
+
+impl Observer {
+    /// 1 for dark and 2 for light, from the background an application currently sees.
+    fn color_scheme(&self) -> u8 {
+        let [r, g, b] = self.default_colors[1]
+            .rgb()
+            .unwrap_or(self.configured_background);
+        color_scheme([r, g, b])
+    }
+}
+
+fn color_scheme([r, g, b]: [u8; 3]) -> u8 {
+    let luminance = (0.2126 * f32::from(r) + 0.7152 * f32::from(g) + 0.0722 * f32::from(b)) / 255.0;
+    if luminance < 0.5 { 1 } else { 2 }
+}
+
+impl Color {
+    fn rgb(self) -> Option<[u8; 3]> {
+        match self {
+            Color::Rgb(rgb) => Some(rgb),
+            Color::Default => None,
+        }
+    }
+}
+
 fn effect_size(effect: &EffectKind) -> usize {
     match effect {
         EffectKind::Bell => 1,

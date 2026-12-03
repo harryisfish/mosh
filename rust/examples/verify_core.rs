@@ -71,6 +71,7 @@ fn main() -> Result<()> {
         return verify_soft_wrap_metadata();
     }
     verify_soft_wrap_metadata()?;
+    verify_color_scheme()?;
     verify_default_colors()?;
     verify_terminal_boundaries()?;
     verify_png_metadata()?;
@@ -440,6 +441,64 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+fn verify_color_scheme() -> Result<()> {
+    let mut term = model();
+    assert_eq!(term.advance(b"\x1b[?2031$p")?.replies, b"\x1b[?2031;2$y");
+    term.advance(b"\x1b[?2031h")?;
+    assert_eq!(term.advance(b"\x1b[?2031$p")?.replies, b"\x1b[?2031;1$y");
+    assert_eq!(
+        term.set_default_colors(None, Some([240; 3]))?,
+        b"\x1b[?997;2n"
+    );
+    assert_eq!(term.advance(b"\x1b[?996n")?.replies, b"\x1b[?997;2n");
+    assert!(
+        term.set_default_colors(None, Some([250; 3]))?.is_empty(),
+        "same scheme is not reported twice"
+    );
+    assert_eq!(
+        term.set_default_colors(None, Some([0; 3]))?,
+        b"\x1b[?997;1n"
+    );
+    assert_eq!(term.advance(b"\x1b[?996n")?.replies, b"\x1b[?997;1n");
+    term.advance(b"\x1b[?2031l")?;
+    assert!(
+        term.set_default_colors(None, Some([240; 3]))?.is_empty(),
+        "disabled reports stay silent"
+    );
+    term.advance(b"\x1b[?2031h")?;
+    assert!(
+        term.set_default_colors(Some([20; 3]), Some([250; 3]))?
+            .is_empty(),
+        "enabling later does not report an unchanged scheme"
+    );
+    assert_eq!(
+        term.set_default_colors(None, Some([10; 3]))?,
+        b"\x1b[?997;1n"
+    );
+
+    term.advance(b"\x1b]11;#ffffff\x1b\\")?;
+    assert_eq!(term.advance(b"\x1b[?996n")?.replies, b"\x1b[?997;2n");
+    assert!(
+        term.set_default_colors(None, Some([0; 3]))?.is_empty(),
+        "an application background hides client changes"
+    );
+    for reset in [b"\x1b]111\x1b\\".as_slice(), b"\x1b]104\x1b\\"] {
+        term.advance(b"\x1b]11;#ffffff\x1b\\")?;
+        term.advance(reset)?;
+        assert_eq!(term.advance(b"\x1b[?996n")?.replies, b"\x1b[?997;1n");
+    }
+    term.advance(b"\x1b]10;#000000;#ffffff\x1b\\")?;
+    assert_eq!(term.advance(b"\x1b[?996n")?.replies, b"\x1b[?997;2n");
+    term.advance(b"\x1bc")?;
+    assert_eq!(term.advance(b"\x1b[?996n")?.replies, b"\x1b[?997;1n");
+    assert_eq!(term.advance(b"\x1b[?2031$p")?.replies, b"\x1b[?2031;2$y");
+
+    let mut fresh = model();
+    assert_eq!(fresh.advance(b"\x1b[?996n")?.replies, b"\x1b[?997;1n");
+    println!("color scheme mode 2031, 996 replies, overrides, resets and notices passed");
+    Ok(())
+}
+
 fn verify_default_colors() -> Result<()> {
     let mut term = model();
     term.advance(b"D\x1b[40mB\x1b[49mR\x1b[30mF\x1b[39mD")?;
@@ -464,7 +523,7 @@ fn verify_default_colors() -> Result<()> {
 
     let foreground_query = b"\x1b]10;?\x1b\\";
     let original = term.advance(foreground_query)?.replies;
-    term.set_default_colors(Some([32; 3]), None);
+    term.set_default_colors(Some([32; 3]), None)?;
     assert_eq!(term.advance(foreground_query)?.replies, original);
     term.advance(b"\x1b]110\x1b\\")?;
     assert_ne!(term.advance(foreground_query)?.replies, original);

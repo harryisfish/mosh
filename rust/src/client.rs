@@ -1284,6 +1284,7 @@ pub async fn run(endpoint: ClientEndpoints, grant: Grant, options: ClientOptions
     let mut effects = BTreeMap::<u64, Effect>::new();
     let mut clipboard_queries = VecDeque::<(u64, String, Instant)>::new();
     let mut default_colors = [None; 2];
+    let mut last_focus_query: Option<Instant> = None;
     let mut resize_generation = 1u64;
     let mut remote_exit: Option<(i32, u64, u64)> = None;
     let mut resync_pending = false;
@@ -1518,7 +1519,12 @@ pub async fn run(endpoint: ClientEndpoints, grant: Grant, options: ClientOptions
             }
             while let Some(event) = captured.pop_front() {
                 match event {
-                    LocalEvent::Input(event) => match escape.feed(event) {
+                    LocalEvent::Input(event) => {
+                        if matches!(event, InputEvent::Focus(true)) && last_focus_query.is_none_or(|time| time.elapsed() >= Duration::from_secs(1)) {
+                            terminal.query_default_colors()?;
+                            last_focus_query = Some(Instant::now());
+                        }
+                        match escape.feed(event) {
                         EscapeAction::Send(events) => {
                             let redraw = events.iter().any(requests_local_redraw);
                             if image_input.accept(events, true, &mut pending, display)? {
@@ -1545,6 +1551,7 @@ pub async fn run(endpoint: ClientEndpoints, grant: Grant, options: ClientOptions
                         EscapeAction::Help => {
                             help_visible = true;
                         }
+                    }
                     },
                     LocalEvent::Clipboard { selection, data } => {
                         let response = clipboard_queries
@@ -1558,6 +1565,9 @@ pub async fn run(endpoint: ClientEndpoints, grant: Grant, options: ClientOptions
                     }
                     LocalEvent::DefaultColor { foreground, rgb } => {
                         default_colors[usize::from(!foreground)] = Some(rgb);
+                    }
+                    LocalEvent::ColorScheme(_) => {
+                        terminal.query_default_colors()?;
                     }
                     LocalEvent::Rejected(reason) => {
                         if !pending.is_closing() {
