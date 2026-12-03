@@ -53,7 +53,7 @@ Homebrew formula PR（手工更新并验证）
 
 ### 发布阶段
 
-推送 `rust-v*` tag 后，release workflow 为 GNU、musl、macOS Intel 和 Apple Silicon 构建六个目标。两个 macOS 目标都在 Hayabuild 的一次性 VM（`[hayabuild-macos, vm]`）上构建，Intel 目标交叉编译并在 Rosetta 下验证。每个目标都对解包后的二进制跑 CLI 冒烟验证，只有 Apple Silicon 额外跑 UDP 弱网验证。PR 只在改动 `Cargo.lock`、发布说明或打包脚本时预演这条流程，普通代码 PR 不跑发布打包。musl 目标额外生成 deb/rpm，并在 Alpine、Debian、Ubuntu、Fedora、openSUSE 容器中安装验证。所有 job 上传 artifact；`publish` 下载并合并这些 artifact，生成并校验 `SHA256SUMS` 后创建 Release。
+推送 `rust-v*` tag 后，release workflow 为 GNU、musl、macOS Intel 和 Apple Silicon 构建六个目标。两个 macOS 目标都在 Hayabuild 的一次性 VM（`[hayabuild-macos, vm]`）上构建，Intel 目标交叉编译并在 Rosetta 下验证。每个目标都对解包后的二进制跑 CLI 冒烟验证，只有 Apple Silicon 额外跑 UDP 弱网验证。PR 只在改动 Cargo 清单、发布说明、打包脚本或会被打进发布包的许可与文档文件时预演这条流程，普通代码 PR 不跑发布打包；macOS 上的 UDP 弱网验证因此只在版本 PR 和 tag 构建时运行。musl 目标额外生成 deb/rpm，并在 Alpine、Debian、Ubuntu、Fedora、openSUSE 容器中安装验证。所有 job 上传 artifact；`publish` 下载并合并这些 artifact，生成并校验 `SHA256SUMS` 后创建 Release。
 
 ### 回滚
 

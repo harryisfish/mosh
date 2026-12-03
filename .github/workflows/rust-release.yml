@@ -4,7 +4,16 @@ on:
   pull_request:
     paths:
       - '.github/workflows/rust-release.yml'
+      - 'Cargo.toml'
       - 'Cargo.lock'
+      - 'COPYING'
+      - 'AUTHORS'
+      - 'THANKS'
+      - 'docs/rust-usage.md'
+      - 'docs/rust-protocol.md'
+      - 'docs/rust-macmini-verification.md'
+      - 'rust/vendor/wezterm-term/LICENSE.md'
+      - 'rust/vendor/wezterm-term/MOSH_PATCHES.md'
       - 'install.sh'
       - 'scripts/package-*-release.sh'
       - 'scripts/verify-linux-packages.sh'
