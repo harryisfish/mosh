@@ -1,17 +1,17 @@
 class MoshRs < Formula
   desc "Resumable remote terminal with local input prediction"
   homepage "https://github.com/harryisfish/mosh"
-  version "0.1.7"
+  version "0.1.8"
   license "GPL-3.0-or-later"
 
   on_macos do
     on_arm do
-      url "https://github.com/harryisfish/mosh/releases/download/rust-v0.1.7/mosh-rs-0.1.7-aarch64-apple-darwin.tar.gz"
-      sha256 "b0cedf42ec26a33256074acce5a1f826157fe8f20458a8ec965005902e0cb804"
+      url "https://github.com/harryisfish/mosh/releases/download/rust-v0.1.8/mosh-rs-0.1.8-aarch64-apple-darwin.tar.gz"
+      sha256 "a12f6a16334f4f30d9d7902ca3a67df862e1c102a020b6e2c6f8b000f499b75a"
     end
     on_intel do
-      url "https://github.com/harryisfish/mosh/releases/download/rust-v0.1.7/mosh-rs-0.1.7-x86_64-apple-darwin.tar.gz"
-      sha256 "89c2bbe7327573131d26a2bf292dc208f65bd770d0b7215634f78040f0261dac"
+      url "https://github.com/harryisfish/mosh/releases/download/rust-v0.1.8/mosh-rs-0.1.8-x86_64-apple-darwin.tar.gz"
+      sha256 "95592f3c41a00e96d5d2c487e2b625dc529b65626ad054492f9b94f3e399338c"
     end
   end
 
@@ -19,12 +19,12 @@ class MoshRs < Formula
     depends_on "openssh"
 
     on_arm do
-      url "https://github.com/harryisfish/mosh/releases/download/rust-v0.1.7/mosh-rs-0.1.7-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "0f4327d94e9f7e8a9565b3aaea3ebe1a00b05d925600a6dd2b15b59d34ef8f66"
+      url "https://github.com/harryisfish/mosh/releases/download/rust-v0.1.8/mosh-rs-0.1.8-aarch64-unknown-linux-musl.tar.gz"
+      sha256 "1858ce45642d0139b813e36cb1d4480012aae16b408a3a49261cb5d8e60181e4"
     end
     on_intel do
-      url "https://github.com/harryisfish/mosh/releases/download/rust-v0.1.7/mosh-rs-0.1.7-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "d3a8b04c07809ccd4e563a8e683c69aa10c41a39ae14491e56984a4f5fa1f89e"
+      url "https://github.com/harryisfish/mosh/releases/download/rust-v0.1.8/mosh-rs-0.1.8-x86_64-unknown-linux-musl.tar.gz"
+      sha256 "0b5e3b476a853af700b0ea05de74903c34ee49967940c2fba15a7b6e5547800d"
     end
   end
 
